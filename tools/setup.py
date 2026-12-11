@@ -5,7 +5,7 @@
     python3 tools/setup.py --non-interactive --title "BMP581 breakout" --description "Breakout board for ..."
 
 It infers the organisation and the board name from the repository (`git remote get-url origin`, else the folder
-name): `board-bmp581-breakout` in `kokeb-labs-open-boards` is the board `bmp581-breakout`. It fills the placeholders
+name): `board-bmp581-breakout` in `kokeb-labs-boards` is the board `bmp581-breakout`. It fills the placeholders
 in board.yml, replaces README.md, AGENTS.md and CHANGELOG.md with the board's own, removes the template tooling
 (tools/scaffold and this script) and runs the trace check.
 """
@@ -22,7 +22,7 @@ import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ORG = "kokeb-labs-open-boards"
+DEFAULT_ORG = "kokeb-labs-boards"
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 

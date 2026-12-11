@@ -26,7 +26,7 @@ It is the board counterpart of [`driver-template`](https://github.com/kokeb-labs
 ## Start a board
 
 1. On GitHub choose **Use this template** and create `board-<name>` (for example `board-bmp581-breakout`) in
-   [`kokeb-labs-open-boards`](https://github.com/kokeb-labs-open-boards).
+   [`kokeb-labs-boards`](https://github.com/kokeb-labs-boards).
 2. Clone it and run the setup. It reads the organisation and the name from the repository, asks for a title and a
    one-sentence description, fills in the placeholders and checks the trace:
 
