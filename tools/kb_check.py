@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the trace data of a Kokeb board repository (Python 3.9+, PyYAML).
+"""Check the trace data of a Kokeb board or product repository (Python 3.9+, PyYAML).
 
     python3 tools/kb_check.py                  # check the repository in the current directory
     python3 tools/kb_check.py --report build   # also write build/trace-report.json and build/trace-report.md
@@ -9,7 +9,7 @@ list of items with an ID, a version and links to the items they come from. The c
 a broken link, a missing parent, an approved requirement nobody verifies, and every *suspect* link, that is a link
 recorded against an older version of its target. Warnings do not fail the check.
 
-This is the version-0 copy shipped with board-template; it moves into kokeb-labs/ci-tools once it is stable.
+board-template holds the original; board-platform and the product repositories carry exact copies.
 """
 
 from __future__ import annotations
@@ -58,6 +58,14 @@ LINKS = {
     ("verification", "verifies"): ("requirement",),
 }
 DEAD = ("rejected", "superseded")
+# Test procedures (optional `procedure` field on a verification): the path of a file, or a list of procedure IDs. A local
+# ID such as SP-START is held in verification/procedures/ or docs/verification/procedures/ as SP-START.md or
+# SP-START-<words>.md. A reference to another
+# repository is <component>:<ID>, where <component> is a key of `components` in product.yml (for example
+# board:BP-POWER); that repository holds it in verification/procedures/. It is checked only when the caller gives
+# that repository's local path with --procedure-root.
+PROC_DIRS = (Path("verification") / "procedures", Path("docs") / "verification" / "procedures")
+PROC_RE = re.compile(r"^(?:([a-z][a-z0-9_-]*):)?([A-Z]{2,4}-[A-Z0-9]+(?:-[A-Z0-9]+)*)$")
 
 
 class Finding:
@@ -198,6 +206,126 @@ def check_rules(items: dict[str, dict[str, Any]], findings: list[Finding]) -> No
             findings.append(Finding("error", "K012", item_id, "a controlled risk needs at least one control"))
 
 
+SEVERITIES = ("S1", "S2", "S3", "S4")
+PROBABILITIES = ("P1", "P2", "P3", "P4")
+VID_RE = re.compile(r"^V-\d{3,}$")
+
+
+def check_risk_fields(items: dict[str, dict[str, Any]], findings: list[Finding]) -> None:
+    """K019: `effectiveness` on a risk, when present, is a non-empty list of verification IDs that exist.
+    K020: `rating`, when present, has `initial` and `residual`, each with a severity S1 to S4 and a probability P1
+    to P4 (scale in trace/SCHEMA.md)."""
+    for item_id, item in items.items():
+        if item["_type"] != "risk":
+            continue
+        if "effectiveness" in item:
+            eff = item["effectiveness"]
+            if not isinstance(eff, list) or not eff:
+                findings.append(Finding("error", "K019", item_id, "effectiveness must be a non-empty list of V-xxx"))
+            else:
+                for ref in eff:
+                    target = items.get(str(ref))
+                    if not VID_RE.match(str(ref)) or target is None or target["_type"] != "verification":
+                        findings.append(Finding("error", "K019", item_id,
+                                                f"effectiveness names {ref}, which is not a verification"))
+                    elif target.get("status") == "waived":
+                        findings.append(Finding("error", "K019", item_id,
+                                                f"effectiveness names {ref}, which is waived"))
+        if "rating" in item:
+            rating = item["rating"]
+            if not isinstance(rating, dict):
+                findings.append(Finding("error", "K020", item_id, "rating must be a mapping"))
+                continue
+            for stage in ("initial", "residual"):
+                r = rating.get(stage)
+                if not isinstance(r, dict) or r.get("severity") not in SEVERITIES \
+                        or r.get("probability") not in PROBABILITIES:
+                    findings.append(Finding("error", "K020", item_id,
+                                            f"rating.{stage} needs severity S1..S4 and probability P1..P4"))
+
+
+def check_products(items: dict[str, dict[str, Any]], products: list[Any], findings: list[Finding]) -> None:
+    """K021: when product.yml lists `products`, every item names the products it applies to. A verification covers
+    exactly the products of the requirements it verifies. A hazard names a product only if a requirement of that
+    product controls it."""
+    known = [str(p.get("id")) for p in products if isinstance(p, dict)]
+    if not known:
+        return
+
+    def named(item: dict[str, Any]) -> list[str]:
+        value = item.get("product")
+        return [str(x) for x in value] if isinstance(value, list) else []
+
+    for item_id, item in items.items():
+        mine = named(item)
+        if not mine or len(set(mine)) != len(mine) or not set(mine) <= set(known):
+            findings.append(Finding("error", "K021", item_id, f"product must be a list from {', '.join(known)}"))
+            continue
+        field = {"verification": "verifies", "risk": "controls"}.get(item["_type"])
+        if not field:
+            continue
+        linked = {p for link in link_list(item, field) if isinstance(link, dict)
+                  for p in named(items.get(str(link.get("id")), {}))}
+        if item["_type"] == "verification" and set(mine) != linked:
+            findings.append(Finding("error", "K021", item_id,
+                                    f"product is {mine}, but its requirements are for {sorted(linked)}"))
+        if item["_type"] == "risk" and not set(mine) <= linked:
+            findings.append(Finding("error", "K021", item_id, "a product is named that no control applies to"))
+
+
+def find_procedure(root: Path, proc_id: str) -> Path | None:
+    for folder in (root / d for d in PROC_DIRS):
+        exact = folder / f"{proc_id}.md"
+        hits = [exact] if exact.is_file() else sorted(folder.glob(f"{proc_id}-*.md")) if folder.is_dir() else []
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
+def check_procedures(root: Path, items: dict[str, dict[str, Any]], components: dict[str, Any],
+                     roots: dict[str, Path], findings: list[Finding]) -> None:
+    """K016: every procedure reference resolves. K017 (warning): a planned verification names no procedure.
+    K018: acceptance and sample, when present, are non-empty strings."""
+    for item_id, item in items.items():
+        if item["_type"] != "verification":
+            continue
+        for field in ("acceptance", "sample"):
+            if field in item and not (isinstance(item[field], str) and item[field].strip()):
+                findings.append(Finding("error", "K018", item_id, f"{field} must be a non-empty string"))
+        refs = item.get("procedure")
+        if refs is None:
+            if item.get("status") == "planned":
+                findings.append(Finding("warn", "K017", item_id, "planned verification names no procedure"))
+            continue
+        if isinstance(refs, str) and refs.strip():
+            if not (root / refs.partition("#")[0]).is_file():
+                findings.append(Finding("error", "K016", item_id, f"procedure file {refs} does not exist"))
+            continue
+        if not isinstance(refs, list) or not refs:
+            findings.append(Finding("error", "K016", item_id,
+                                    "procedure must be the path of a file or a non-empty list of procedure IDs"))
+            continue
+        for ref in refs:
+            m = PROC_RE.match(str(ref))
+            if not m:
+                findings.append(Finding("error", "K016", item_id,
+                                        f"procedure '{ref}' must look like SP-DEPLOY or board:BP-PLUG"))
+                continue
+            comp, proc_id = m.group(1), m.group(2)
+            if comp is None:
+                if find_procedure(root, proc_id) is None:
+                    findings.append(Finding("error", "K016", item_id,
+                                            f"procedure {proc_id} has no file {PROC_DIRS[0].as_posix()}/{proc_id}.md"))
+                continue
+            if comp not in components:
+                findings.append(Finding("error", "K016", item_id,
+                                        f"procedure '{ref}': '{comp}' is not a component in product.yml"))
+                continue
+            if comp in roots and find_procedure(roots[comp], proc_id) is None:
+                findings.append(Finding("error", "K016", item_id,
+                                        f"procedure {proc_id} not found in {comp} at {roots[comp].as_posix()}"))
+
+
 def coverage(items: dict[str, dict[str, Any]]) -> dict[str, Any]:
     reqs = {k: v for k, v in items.items() if v["_type"] == "requirement" and v.get("status") not in DEAD}
     vers = [v for v in items.values() if v["_type"] == "verification"]
@@ -239,23 +367,32 @@ def write_report(out: Path, cov: dict[str, Any], findings: list[Finding]) -> Non
     (out / "trace-report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(root: Path) -> tuple[dict[str, dict[str, Any]], list[Finding]]:
+def manifest_of(root: Path) -> Path | None:
+    """board.yml of a board repository, product.yml of a product repository."""
+    return next((root / n for n in ("board.yml", "product.yml") if (root / n).is_file()), None)
+
+
+def run(root: Path, roots: dict[str, Path] | None = None) -> tuple[dict[str, dict[str, Any]], list[Finding]]:
     findings: list[Finding] = []
     allowed: tuple[str, ...] = ("public",)
-    board = root / "board.yml"
-    if board.is_file():
+    cfg: dict[str, Any] = {}
+    manifest = manifest_of(root)
+    if manifest:
         try:
-            cfg = yaml.safe_load(board.read_text(encoding="utf-8")) or {}
+            cfg = yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}
             allowed = tuple(cfg.get("allowed_classifications", allowed))
         except yaml.YAMLError as exc:
-            findings.append(Finding("error", "K001", "", f"board.yml is not valid YAML: {exc}"))
+            findings.append(Finding("error", "K001", "", f"{manifest.name} is not valid YAML: {exc}"))
     else:
-        findings.append(Finding("error", "K001", "", "board.yml is missing"))
+        findings.append(Finding("error", "K001", "", "board.yml (or product.yml) is missing"))
     items = load_items(root / "trace", findings)
     for item_id, item in items.items():
         check_fields(item_id, item, allowed, findings)
     check_links(items, findings)
     check_rules(items, findings)
+    check_procedures(root, items, cfg.get("components") or {}, roots or {}, findings)
+    check_risk_fields(items, findings)
+    check_products(items, cfg.get("products") or [], findings)
     return items, findings
 
 
@@ -263,8 +400,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=Path, default=Path("."), help="repository root (default: current directory)")
     ap.add_argument("--report", type=Path, help="write trace-report.json and trace-report.md to this folder")
+    ap.add_argument("--procedure-root", action="append", default=[], metavar="COMPONENT=PATH",
+                    help="local clone of a component repository, to check its procedures (repeatable)")
     args = ap.parse_args(argv)
-    items, findings = run(args.root)
+    roots: dict[str, Path] = {}
+    for spec in args.procedure_root:
+        comp, sep, path = spec.partition("=")
+        if not sep or not comp or not path:
+            ap.error(f"--procedure-root needs COMPONENT=PATH, not '{spec}'")
+        roots[comp] = Path(path)
+    items, findings = run(args.root, roots)
     cov = coverage(items)
     for f in findings:
         print(f)
