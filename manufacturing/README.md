@@ -24,4 +24,5 @@ The package carries the board revision and the commit it was built from.
 - [ ] ERC and DRC clean
 - [ ] Errata for the previous revision reviewed
 - [ ] Evidence pack built from the tag ([`docs/evidence-pack.md`](../docs/evidence-pack.md))
-- [ ] Signed tag `board-<name>-rev<X>` and the GitHub release with the package attached
+- [ ] Signed tag `<board>/rev<LETTER><NUMBER>`, for example `sensor-breakout/revA0`, and the GitHub
+      release with the package attached

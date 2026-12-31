@@ -34,8 +34,10 @@ It is the board counterpart of [`driver-template`](https://github.com/kokeb-labs
    python3 tools/setup.py
    ```
 
+   For a board that is part of a product and is not public, add `--product <organisation>/<repository>`.
+
 3. Replace the example items in `trace/` with your own, starting from the needs.
-4. Put the KiCad project in `hardware/` as described in [`hardware/README.md`](hardware/README.md).
+4. Start the KiCad project in `hardware/` from the empty project in `kokeb-libs`, as described in [`hardware/README.md`](hardware/README.md).
 
 ## How the trace works, in one paragraph
 
@@ -47,8 +49,8 @@ the change. Read [`trace/SCHEMA.md`](trace/SCHEMA.md).
 
 ## What's next
 
-- KiCad project check in CI (`kicad-cli` ERC and DRC) and release outputs through KiBot, added with the first board.
-- The trace check moves into [`ci-tools`](https://github.com/kokeb-labs/ci-tools) once it has run on a few boards.
+- `kicad-cli` ERC and DRC in the CI gate of this template, against a real project.
+- The trace check moves into [`ci-tools`](https://github.com/kokeb-labs/ci-tools).
 - A generated board page (pinout, BOM, trace coverage) for the Kokeb Labs portal.
 
 ## Licence

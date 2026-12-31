@@ -26,8 +26,10 @@ Cost and supply are requirements too: they decide whether the board can be built
 
 ## Output
 
-`docs/research/bom-<revision>.md` with the tables, the flagged lines and recommendations; a changed part goes back
-through `scavenge-parts` and an ADR.
+`docs/research/bom-<revision>.md` with the flagged lines, the supply and lifecycle findings and the recommendations, in
+relative words (`two layers fewer save cost`). Prices, totals and stock counts stay outside the repository, in the
+owner's purchase file: they are private and out of date within days. A changed part goes back through `scavenge-parts`
+and an ADR.
 
 ## Do not
 

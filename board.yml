@@ -10,7 +10,7 @@ repo: "{{REPO}}"
 
 # concept > design > prototype > verified > released > deprecated
 status: concept
-revision: "A0"          # the revision in work; a released revision gets a signed tag board-<name>-rev<X>
+revision: "A0"          # the revision in work; a released one gets a signed tag <board>/revA0
 
 # 0 open, 1 evidence, 2 qualified (docs/evidence-pack.md). Open boards are tier 0 until an evidence pack ships.
 supplier_tier: 0
