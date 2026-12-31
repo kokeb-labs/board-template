@@ -64,6 +64,54 @@ class KbCheckTest(unittest.TestCase):
         self.addCleanup(repo.close)
         self.assertEqual(sorted(expected), sorted(repo.codes()))
 
+    # -- a product repository, procedures, ratings and several products ------------------------------------------------
+
+    def test_product_manifest_is_accepted(self):
+        repo = Repo(needs=[need()], reqs=[req()])
+        self.addCleanup(repo.close)
+        (repo.dir / "board.yml").rename(repo.dir / "product.yml")
+        self.assertEqual([], repo.codes())
+
+    def test_procedure_must_exist(self):
+        chain = {"needs": [need()], "reqs": [req()]}
+        self.check(["K016"], vers=[ver(procedure=["SP-START"])], **chain)
+        self.check(["K016"], vers=[ver(procedure="verification/none.md")], **chain)
+        self.check(["K016"], vers=[ver(procedure=["board:BP-POWER"])], **chain)
+        repo = Repo(vers=[ver(procedure=["SP-START"])], **chain)
+        self.addCleanup(repo.close)
+        folder = repo.dir / "verification" / "procedures"
+        folder.mkdir(parents=True)
+        (folder / "SP-START-first-power.md").write_text("x")
+        self.assertEqual([], repo.codes())
+
+    def test_procedure_in_another_repository(self):
+        repo = Repo(needs=[need()], reqs=[req()], vers=[ver(procedure=["board:BP-POWER"])],
+                    board={"allowed_classifications": ["public"], "components": {"board": {"repo": "o/b"}}})
+        other = Repo()
+        self.addCleanup(repo.close)
+        self.addCleanup(other.close)
+        self.assertEqual([], repo.codes())
+        _, found = kb_check.run(repo.dir, {"board": other.dir})
+        self.assertIn("K016", [f.code for f in found])
+
+    def test_empty_acceptance_fails(self):
+        self.check(["K018"], needs=[need()], reqs=[req()], vers=[ver(acceptance=" ")])
+
+    def test_risk_effectiveness_and_rating(self):
+        chain = {"needs": [need()], "reqs": [req()], "vers": [ver()]}
+        good = {"severity": "S2", "probability": "P2"}
+        self.check([], risks=[risk(effectiveness=["V-001"], rating={"initial": good, "residual": good})], **chain)
+        self.check(["K019"], risks=[risk(effectiveness=["V-009"])], **chain)
+        self.check(["K020"], risks=[risk(rating={"initial": good, "residual": {"severity": "S9"}})], **chain)
+
+    def test_several_products(self):
+        board = {"allowed_classifications": ["public"], "products": [{"id": "a"}, {"id": "b"}]}
+        self.check([], board=board, needs=[need(product=["a", "b"])], reqs=[req(product=["a"])],
+                   vers=[ver(product=["a"])])
+        self.check(["K021"], board=board, needs=[need(product=["a", "b"])], reqs=[req(product=["a"])],
+                   vers=[ver(product=["b"])])
+        self.check(["K021"], board=board, needs=[need()])
+
     def test_good_chain_passes(self):
         self.check([], needs=[need()], reqs=[req(status="approved")], vers=[ver(status="planned")],
                    risks=[risk(status="controlled")])

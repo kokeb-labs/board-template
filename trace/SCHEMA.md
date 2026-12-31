@@ -1,4 +1,4 @@
-# Trace schema (version 1)
+# Trace schema (version 1.1)
 
 The trace is four YAML files in `trace/`. Each is a list of items. `tools/kb_check.py` reads them and fails the CI
 gate on any error.
@@ -34,7 +34,16 @@ IDs are never reused. A finished item is rejected or superseded, never deleted, 
 - Requirement `kind`: system, electrical, software, mechanical, manufacturing, documentation.
 - Verification `method`: test, inspection, analysis, demonstration.
 - Optional: `verification_waiver` on a requirement (why it needs no verification), `evidence` (a list of files or
-  links) and `waiver` (a reason) on a verification, `example: true` on placeholder items.
+  links), `waiver` (a reason), `procedure`, `acceptance` and `sample` on a verification, `effectiveness` and `rating`
+  on a risk, `example: true` on placeholder items.
+- `procedure`: the path of a file, or a list of IDs such as `[SP-START, "board:BP-POWER"]`. An ID is a file in
+  `verification/procedures/`; with a prefix it is in the repository that `components` in `product.yml` names.
+- `rating`: `{initial: {severity: S3, probability: P3}, residual: {severity: S3, probability: P1}}`. Severity: S1
+  nuisance, S2 the product is damaged, S3 connected equipment is damaged or a minor injury, S4 serious injury.
+  Probability of the harm over the product's life: P1 not expected, P2 unlikely, P3 may happen, P4 expected.
+
+A product repository uses the same files with `product.yml` in place of `board.yml`. If `product.yml` lists several
+`products`, every item names those it applies to in `product: [id]`.
 
 ## Links and versions
 
@@ -56,7 +65,7 @@ to its replacement.
 
 | Code | Rule |
 | --- | --- |
-| K001 | Every trace file and `board.yml` exists and is valid YAML |
+| K001 | Every trace file and `board.yml` (or `product.yml`) exists and is valid YAML |
 | K002 | IDs are unique |
 | K003 | IDs match the file's prefix |
 | K004 | Required fields are present and not empty (a requirement has at least one parent) |
@@ -70,6 +79,12 @@ to its replacement.
 | K013 | No live item links to a rejected or superseded one |
 | K014 | Warning: an `example: true` item is still present |
 | K015 | `version` is a whole number from 1 |
+| K016 | Every procedure named by a verification exists |
+| K017 | Warning: a planned verification names no procedure |
+| K018 | `acceptance` and `sample` are not empty |
+| K019 | `effectiveness` of a risk names verifications that exist and are not waived |
+| K020 | `rating` of a risk has a severity and a probability before and after the controls |
+| K021 | With several products, every item names its products and fits the items it links to |
 
 Run it with `python3 tools/kb_check.py`; add `--report build` for a JSON and a Markdown coverage report.
 

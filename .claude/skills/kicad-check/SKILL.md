@@ -1,6 +1,6 @@
 ---
 name: kicad-check
-description: Run ERC, DRC and the release outputs with kicad-cli and KiBot, and edit KiCad files safely, including through an MCP server. Use before and after every change to hardware/, and before any review or release.
+description: Run ERC, DRC and the release outputs with kicad-cli, and edit KiCad files safely, including through an MCP server. Use before and after every change to hardware/, and before any review or release.
 ---
 
 # Check and edit KiCad safely
@@ -11,7 +11,8 @@ description: Run ERC, DRC and the release outputs with kicad-cli and KiBot, and 
 
 1. `kicad-cli sch erc --exit-code-violations -o build/erc.rpt hardware/<board>/<board>.kicad_sch`
 2. `kicad-cli pcb drc --exit-code-violations -o build/drc.rpt hardware/<board>/<board>.kicad_pcb`
-3. Outputs: KiBot with `.kibot/release.kibot.yaml` (the `Hardware` workflow runs it from a pinned container).
+3. Outputs: `kicad-cli jobset run -f release.kicad_jobset --stop-on-error <board>.kicad_pro`. The jobset is part of the
+   release profile in `board-platform` (`templates/release/`).
 4. Read the reports; do not only look at the exit code. A rule switched off in the project is a decision: it needs
    an ADR.
 

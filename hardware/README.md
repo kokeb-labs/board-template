@@ -19,5 +19,14 @@ The KiCad project for the board lives here, in `hardware/<board>/`: `<board>.kic
 
 ## Checks
 
-ERC and DRC with `kicad-cli`, and the release outputs (Gerbers, BOM, placement, PDFs, 3D render) through KiBot,
-are added to the CI gate when the first board design lands in this repository.
+ERC and DRC with `kicad-cli`. Add them to the CI gate with the first schematic. The release outputs (schematic PDF, net
+list, STEP, GLB) come from the KiCad jobset, the order files from the panel script of the board.
+
+## Start the KiCad project
+
+`kokeb-libs` holds the empty project: cover, one sheet for each function, drawing sheet, library tables and the rules of
+the board maker. From a clone of this repository, with `kokeb-libs` as the submodule `lib`:
+
+```bash
+python lib/tools/new_board.py . --name <board> --fab jlcpcb_standard
+```
