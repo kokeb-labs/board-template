@@ -24,6 +24,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ORG = "kokeb-labs-boards"
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+OPEN_USE = re.compile(r"intended_use: >-\n(?:  .*\n)+")
+# What the board's own files say when the board belongs to a product.
+PRODUCT_TEXT = {
+    "README.md": [
+        ("An open board from [Kokeb Labs](https://github.com/kokeb-labs), built around the Kokeb Labs drivers.\n",
+         "Board of the product [{{PRODUCT}}](https://github.com/{{PRODUCT}}).\n"),
+        ("""> **Status: concept.** Nothing here has been built or verified on hardware. The status, revision and the drivers
+> this board uses are in [`board.yml`](board.yml); read it before you rely on anything in this repository.
+
+**Intended use.** Evaluation and development kit for electronics and firmware engineers. It is a component supplied
+to people who build their own products. It is not a medical device and is not intended for diagnostic, therapeutic
+or patient-connected use.
+""", """Revision and status: [`board.yml`](board.yml). Intended use, limits, data sheet, case and release: product repository.
+"""),
+        ("Software and documentation: MIT, see [LICENSE](LICENSE). Hardware design files: see `licences` in\n"
+         "[`board.yml`](board.yml); until it names a licence, no hardware licence is granted.",
+         "See `licences` in [`board.yml`](board.yml)."),
+    ],
+    "AGENTS.md": [
+        ("- Keep `classification: public` on everything. Nothing confidential belongs in an open board.\n",
+         "- Change a requirement in the product repository [{{PRODUCT}}](https://github.com/{{PRODUCT}})\n  first, then the design here.\n"
+         "- No prices, quotes or stock counts. Give reasons in relative words.\n"),
+        ("- The `intended_use` wording in `board.yml` stays as it is unless a regulatory adviser has reviewed a change.\n", ""),
+    ],
+    "CHANGELOG.md": [],
+}
 
 
 def git_remote() -> tuple[str, str] | None:
@@ -51,6 +77,7 @@ def main() -> int:
     ap.add_argument("--repo", help="repository name (default: from the origin URL, else the folder name)")
     ap.add_argument("--title", help="human title, e.g. 'BMP581 breakout'")
     ap.add_argument("--description", help="one sentence: what the board is")
+    ap.add_argument("--product", metavar="ORG/REPO", help="the board belongs to this product and is not public")
     ap.add_argument("--non-interactive", action="store_true", help="never ask; missing values take defaults")
     args = ap.parse_args()
 
@@ -82,6 +109,11 @@ def main() -> int:
     for key, value in (("BOARD", slug), ("TITLE", title), ("DESCRIPTION", description), ("ORG", org),
                        ("REPO", repo)):
         text = text.replace(f'"{{{{{key}}}}}"', json.dumps(value))
+    if args.product:
+        text = text.replace("allowed_classifications: [public]", "allowed_classifications: [public, internal]")
+        text = text.replace("An open board allows only \"public\".", "\"internal\" stays inside Kokeb Labs.")
+        text = text.replace(f"repo: {json.dumps(repo)}\n", f"repo: {json.dumps(repo)}\nproduct: {json.dumps(args.product)}\n")
+        text = OPEN_USE.sub("intended_use: >-\n  Circuit board of a product. Intended use, limits and safety: see the product repository.\n", text)
     board.write_text(text, encoding="utf-8")
 
     # The board's own README, AGENTS.md and CHANGELOG replace the template's.
@@ -89,6 +121,11 @@ def main() -> int:
               "{{REPO}}": repo}
     for name in ("README.md", "AGENTS.md", "CHANGELOG.md"):
         body = (ROOT / "tools" / "scaffold" / f"{name}.in").read_text(encoding="utf-8")
+        if args.product:
+            for old, new in PRODUCT_TEXT[name]:
+                if old not in body:
+                    raise SystemExit(f"setup.py: the text for a product board does not fit {name}.in: {old[:40]}")
+                body = body.replace(old, new.replace("{{PRODUCT}}", args.product))
         for key, value in values.items():
             if key == "{{DESCRIPTION}}":
                 value = textwrap.fill(value, width=118)  # keeps Markdown lines within the 120-column lint
