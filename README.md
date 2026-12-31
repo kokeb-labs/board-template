@@ -36,8 +36,12 @@ It is the board counterpart of [`driver-template`](https://github.com/kokeb-labs
 
    For a board that is part of a product and is not public, add `--product <organisation>/<repository>`.
 
+   The board starts with a short README. When the layout and its pictures exist, replace it with the full product page:
+   the form is [`docs/board-page.md.in`](docs/board-page.md.in).
+
 3. Replace the example items in `trace/` with your own, starting from the needs.
-4. Start the KiCad project in `hardware/` from the empty project in `kokeb-libs`, as described in [`hardware/README.md`](hardware/README.md).
+4. Start the KiCad project in `hardware/` from the empty project in `kokeb-libs`, as described in
+   [`hardware/README.md`](hardware/README.md).
 
 ## How the trace works, in one paragraph
 

@@ -1,0 +1,181 @@
+<!-- kokeb-board-readme: 2 | stage: concept | history: docs/history/index.md -->
+
+<p align="center">
+  <img src="docs/assets/figures/hero.jpg" width="100%"
+    alt="{{board}} revision A, top side in front and underside behind it, rendered from the KiCad board">
+</p>
+
+<h1 align="center">{{board}}</h1>
+
+<p align="center">
+  <b>{{one line: what it is · its main part · its format · Kokeb Labs}}</b><br>
+  Revision A
+</p>
+
+<p align="center">
+  <a href="docs/datasheet/{{board}}-Datasheet.pdf?raw=true">
+    <img src="docs/diagrams/datasheet-button.svg" width="330" alt="Download the {{board}} product datasheet as a PDF"></a>
+</p>
+
+<p align="center">
+  <a href="#connectors-and-interfaces"><b>Connectors</b></a> ·
+  <a href="#pinout"><b>Pinout</b></a> ·
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#documents"><b>Documents</b></a> ·
+  <a href="docs/history/index.md"><b>Design history</b></a>
+</p>
+
+> [!IMPORTANT]
+> {{What a reader must not do yet, and what has to happen first.}}
+
+## What it is
+
+{{The board in plain words. Where it sits in its system.}}
+
+## Why it exists
+
+{{The problem it solves.}}
+
+- **Choose it when** {{...}}
+- **Look elsewhere when** {{...}}
+
+## Key features
+
+- **{{Function}}:** {{what it gives the user}}
+
+## Specifications
+
+Design values, each with its source in the last column. A measured value names its test record.
+
+<!-- board:specs -->
+
+<!-- /board:specs -->
+
+## Block diagram
+
+{{One sentence: what is in the middle and where the main connectors are.}} Read the power band first: where each supply
+comes from, what makes each rail and what it is for. The number or letter of a supply is repeated on every part and
+connector it feeds. Grey blocks are connectors, and each colour is one kind of signal.
+
+<!-- board:module -->
+
+<!-- /board:module -->
+
+## Power distribution
+
+{{What powers the board and what makes the rails.}} Letters, numbers and colours are those of the block diagram.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/power.dark.svg">
+  <img src="docs/diagrams/power.svg" alt="{{one sentence: the inputs, the regulators and what each rail feeds}}" width="720">
+</picture>
+</p>
+
+- **Power it from** {{where, with the voltage range}}.
+- **Take at most** {{current}} from {{the output}}.
+
+## Main parts
+
+<!-- board:parts -->
+
+<!-- /board:parts -->
+
+## Connectors and interfaces
+
+<p align="center">
+  <img src="docs/assets/figures/connectors.png" alt="Where each connector is on {{board}}" width="760">
+</p>
+
+<!-- board:connectors -->
+
+<!-- /board:connectors -->
+
+## Pinout
+
+<p align="center">
+  <img src="docs/assets/figures/pinout.png" alt="Pinout of {{board}}, coloured by function" width="700">
+</p>
+
+Every contact is in the [contact table](docs/datasheet/contacts.csv).
+
+## Board views
+
+| Top | Underside |
+| --- | --- |
+| <img src="docs/assets/figures/top.jpg" alt="{{board}} revision A, top side" width="400"> | <img src="docs/assets/figures/bottom.jpg" alt="{{board}} revision A, underside" width="400"> |
+
+## Dimensions
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/dimensions.dark.svg">
+  <img src="docs/diagrams/dimensions.svg" alt="{{outline, holes and connector positions in millimetres}}" width="720">
+</picture>
+</p>
+
+## Quick start
+
+1. **See it.** Install KiCad 10 and open `hardware/{{board}}/`. Libraries resolve inside the repository.
+2. **Plan with it.** Start from the [datasheet](docs/datasheet/{{board}}-Datasheet.pdf).
+3. **Write firmware.** {{board support package and debug connector}}
+4. **Power it.** {{supply, limit and first checks, or "once a board exists"}}
+
+## Working with the design
+
+**Read it without KiCad.** The schematic and the drawings are PDFs under [Documents](#documents).
+
+**Check it.**
+
+```sh
+python3 .ci/readme_check.py             # this page
+python3 .ci/board_figures.py --check    # diagrams, pinouts and tables against the board file
+```
+
+**Update the figures and the datasheet.** Edit `docs/model/board.yml` or `docs/datasheet/datasheet.md`, then run:
+
+```sh
+pip install -r .ci/figures-requirements.txt
+python3 .ci/board_figures.py
+python3 .ci/board_datasheet.py
+```
+
+**Change it.** Work on a branch, redraw the images, add a memo to the design history and open a pull request.
+
+## Status and revisions
+
+| Revision | Stage | Files |
+| --- | --- | --- |
+| A | Concept | [hardware/{{board}}](hardware/{{board}}) |
+
+## Documents
+
+| Document | What it is for | File |
+| --- | --- | --- |
+| Product datasheet | Everything a user needs. | [PDF](docs/datasheet/{{board}}-Datasheet.pdf) |
+| Schematic | All sheets | [PDF](docs/datasheet/{{board}}-Schematic.pdf) |
+| Contact table | Every connector contact with its net | [CSV](docs/datasheet/contacts.csv) |
+| Requirements | What the board must do, and the tests that show it | {{link}} |
+| Open findings | Known issues | {{link}} |
+
+## Design history and review
+
+Start at the [index](docs/history/index.md). [Decisions](docs/history/DECISIONS.md) lists every choice with its reason,
+and the [timeline](docs/history/TIMELINE.md) has the dates.
+
+## Repository map
+
+```text
+hardware/{{board}}/   KiCad project, requirements and trace
+docs/history/         Design history file
+docs/datasheet/       Product datasheet, schematic PDF, contact table
+docs/model/board.yml  Board facts behind the figures and the datasheet
+docs/renders/         KiCad renders and their sources
+docs/assets/figures/  Pictures made from the renders
+docs/diagrams/        Block, power and dimension drawings
+.ci/                  Checks and the render tool
+```
+
+## License
+
+{{one line that matches LICENSE and board.yml}}
